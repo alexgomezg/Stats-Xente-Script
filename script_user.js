@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Stats Xente Script
 // @namespace    http://tampermonkey.net/
-// @version      0.303
+// @version      0.304
 // @description  Stats Xente Script for inject own data on Managerzone site
 // @author       xente
 // @match        https://www.managerzone.com/*
@@ -7976,7 +7976,7 @@ self.onmessage = function (e) {
 
 
                         (function (currentId, currentLSport, lang) {
-                            document.getElementById("but1" + currentId).addEventListener('click', function () {
+                            document.getElementById("but1" + currentId)?.addEventListener('click', function () {
                                 let link = "https://statsxente.com/MZ1/Graficos/graficoProgresoEquipo.php?idEquipo=" + currentId + "&idioma=" + lang + "&divisa=" + GM_getValue("currency") + "&deporte=" + currentLSport;
                                 openWindow(link, 0.95, 1.25);
                             });
@@ -7984,7 +7984,7 @@ self.onmessage = function (e) {
 
 
                         (function (currentId, currentLSport, lang, currentCat) {
-                            document.getElementById("but2" + currentId).addEventListener('click', function () {
+                            document.getElementById("but2" + currentId)?.addEventListener('click', function () {
                                 let src = "filtroGraficoEquiposHistoricoHockey";
                                 if (currentLSport === "F") {
                                     src = "filtroGraficoLinealEquiposHistorico";
@@ -7997,7 +7997,7 @@ self.onmessage = function (e) {
 
 
                         (function (currentId, currentEquipo, currentCat, currentSport, lang) {
-                            document.getElementById("but" + currentId).addEventListener('click', function () {
+                            document.getElementById("but" + currentId)?.addEventListener('click', function () {
                                 let link = "https://statsxente.com/MZ1/View/filtroStatsEquiposHistorico.php?tamper=no&idEquipo=" + currentId + "&idioma=" + lang + "&modal=yes&deporte=" + currentSport + "&season=77&season_actual=77&categoria=" + currentCat + "&equipo=" + currentEquipo + "&cerrar=no";
                                 openWindow(link, 0.95, 1.25);
                             });
@@ -8007,7 +8007,7 @@ self.onmessage = function (e) {
 
 
                         (function (currentId, type, currentCat, currentSport, lang, flagS, flagS23, flagS21, flagS18) {
-                            document.getElementById("but3" + currentId).addEventListener('click', function () {
+                            document.getElementById("but3" + currentId)?.addEventListener('click', function () {
                                 let link = "https://statsxente.com/MZ1/Graficos/graficoRachaEquipoELO.php?tamper=yes&team_id=" + currentId + "&idioma=" + lang + "&deporte=" + currentSport + "&type=" + type + "&cat=" + currentCat + "&flagSenior=" +
                                     flagS + "&flagSub23=" + flagS23 + "&flagSub21=" + flagS21 + "&flagSub18=" + flagS18;
                                 openWindow(link, 0.95, 1.25);
