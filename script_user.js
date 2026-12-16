@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Stats Xente Script
 // @namespace    http://tampermonkey.net/
-// @version      0.304
+// @version      0.305
 // @description  Stats Xente Script for inject own data on Managerzone site
 // @author       xente
 // @match        https://www.managerzone.com/*
@@ -198,10 +198,12 @@
                 playersFilterEventListener()
             }
 
+        }
 
 
-
-
+        if ((urlParams.has('p')) && (urlParams.get('p') === 'players')&& (GM_getValue("trainingProgresPlayersPage"))) {
+            getDeviceFormat()
+            trainingPercentagesOnPlayersPage()
         }
 
         if ((urlParams.has('p')) && (urlParams.get('p') === 'players') && (urlParams.has('tid')) && (!urlParams.has('pid'))) {
@@ -508,6 +510,105 @@
     }
 
     // openOutbidPopup(230814719, 'Jurre de Rooy',-1,"deadline");
+
+
+
+    async function trainingPercentagesOnPlayersPage(){
+        skillIndex = await trainingSkillsIndex()
+        if( document.getElementById('players_container')){
+            let container = document.getElementById('players_container');
+            container.style.width = container.getBoundingClientRect().width * 1.15 + 'px';
+        }
+
+        const fmt = new Intl.NumberFormat(window.userLocal, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        let key="green"
+        let bg_color = '#5d7f13';
+
+        const puckSvg = `<svg viewBox="0 0 24 24" style="height:1em;vertical-align:middle" xmlns="http://www.w3.org/2000/svg">
+  <path d="M3 10v5c0 2 4 4 9 4s9-2 9-4v-5z" fill="#222"/>
+  <ellipse cx="12" cy="10" rx="9" ry="4" fill="#444"/>
+</svg>`;
+        const sportIcons = {
+            soccer: '⚽',
+            hockey:  puckSvg
+        };
+
+        const buildBar = (percent, days, bg_color, display = '', gained = false) => `
+      <div class="stx-progress-bar" style="background-color: #928b8b !important;${display === 'none' ? ' display: none;' : ''}${gained ? ' animation: stx-blink 1s infinite;' : ''}">
+        <span class="stx-progress-label">${gained ? (sportIcons[window.sport] ?? '⚽') : `${fmt.format(Number.parseFloat(percent))}% (${Math.ceil(days)})`}</span>
+        <div class="stx-progress-fill" style="width: ${gained ? 100 : percent}%; background-color:${bg_color} !important;"></div>
+      </div>
+    `;
+
+
+        let processPlayerTrainingHistory = async (jug) => {
+
+
+            if (!document.getElementById('stx-blink-style')) {
+                const st = document.createElement('style');
+                st.id = 'stx-blink-style';
+                st.textContent = '@keyframes stx-blink { 50% { opacity: 0.2; } }';
+                document.head.appendChild(st);
+            }
+
+            let green_bg="#217fc4"
+            if(window.sport=="soccer"){green_bg="#5d7f13"}
+            let index = 1;
+            let contSkip = 0;
+            let playerId = jug.querySelector('.player_id_span').textContent.trim();
+            let data = await getTrainingHistory(playerId);
+            jug.querySelectorAll('.skill_exact_wrapper.clearfix').forEach(el => {
+                let gained=false
+                let display = "block";
+                let key, bg_color;
+                if ((window.sport == "hockey") && (contSkip == 0)) { contSkip++; el.style.display="none"; return; }
+                let skill_name = skillIndex.get(index);
+                let prevTd = el.parentNode.previousElementSibling;
+                let isMaxed = !!prevTd?.querySelector('.maxed');
+                if (data.get(skill_name)?.["red"]?.last_time > 0) {
+                    key = "red"; bg_color = "#d04747";
+                } else {
+                    key = "green"; bg_color = green_bg;
+                }
+                let entry = data.get(skill_name)?.[key];
+                if (!entry) return;
+                el.parentNode.style.width = "7em";
+
+                if (key == "green") {
+                    if (isMaxed) entry.tp = 0;
+                    if ((entry.last_time == 0)&&(entry.td==0)) entry.tp = 0;
+                }
+
+
+                let inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
+                let finHoy = new Date(); finHoy.setHours(23, 59, 59, 999);
+
+                if ((entry.tp >= 99.99) && (entry.td == 0) && (key == "green")
+                    && (entry.last_time >= inicioHoy.getTime())
+                    && (entry.last_time <= finHoy.getTime())) { gained = true }
+
+
+                if((entry.last_time < inicioHoy.getTime())&& (entry.td == 0)){
+                    entry.tp = 0;
+                }
+
+                if (entry.tp == 0) { display = "none"; }
+
+
+
+                el.outerHTML = buildBar(entry.tp, entry.td, bg_color, display,gained);
+                index++;
+            });
+        };
+        let players = [...document.querySelectorAll('.playerContainer')];
+        let CHUNK = 5;
+        for (let i = 0; i < players.length; i += CHUNK) {
+            await Promise.all(players.slice(i, i + CHUNK).map(processPlayerTrainingHistory));
+        }
+    }
 
     //BUTTONS EVENT LISTENERS
     const urlParams = new URLSearchParams(window.location.search);
@@ -1073,7 +1174,6 @@ self.onmessage = function (e) {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2
                     }).format(Number.parseFloat(percent));
-
                     let txt = `
       <div class="stx-progress-bar">
         <span class="stx-progress-label">${percent_pretty}% (${days_pretty})</span>
@@ -6876,8 +6976,8 @@ self.onmessage = function (e) {
                 document.getElementById("tcDistrib").addEventListener('click', function () {
                     tc_distrib_ids = tc_distrib_ids.replace(/,$/, "");
                     tc_distrib_names = tc_distrib_names.replace(/,$/, "");
-                    let url_ = "https://statsxente.com/MZ1/View/tc_dist_country.php"
-                    let link = url_ + "?sport=" + sport + "&type=" + cat + "&l="
+                    let url_ = "https://statsxente.com/MZ1/Functions/graphLoader.php?graph=tc_distrib"
+                    let link = url_ + "&sport=" + sport + "&type=" + cat + "&l="
                         + lang+"&ids="+encodeURIComponent(tc_distrib_ids)+"&names="+encodeURIComponent(tc_distrib_names)+"&ajax=yes"
                     openWindow(link, 0.95, 0.85);
                 });
@@ -14587,7 +14687,7 @@ self.onmessage = function (e) {
             transfersTaxFlag: true, showSkillsResume: false, tacticsSkillsResume: true, teamsFinancialMarket: true,
             onlySinglePages: false, eloChangeCalendar: true, trainingPercentages: true, partialSkills: true, onlySinglePagesSkills: true,
             positionsColors: true, positionsColorsBG: false, collapseLeagueButtons: false, transfersPlayerCompare: true, floatingDropdown: true,
-            telegramNotifications: true,gameNotifications:true,playerSaleLeague:true,monitorTeams:true,forfeitMatches:false
+            telegramNotifications: true,gameNotifications:true,playerSaleLeague:true,monitorTeams:true,forfeitMatches:false,trainingProgresPlayersPage:false
         };
         Object.entries(defaults).forEach(([k, v]) => {
             if (GM_getValue(k) === undefined) GM_setValue(k, v);
@@ -14673,6 +14773,8 @@ self.onmessage = function (e) {
             { key: 'daysNames', id: 'daysNames', label: 'Weekday Names' },
 
             { key: 'forfeitMatches', id: 'forfeitMatches', label: 'Forfeit Matches' },
+
+            { key: 'trainingProgresPlayersPage', id: 'trainingProgresPlayersPage', label: 'Training Progress [Players]' },
 
 
 
