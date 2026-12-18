@@ -2325,6 +2325,9 @@ self.onmessage = function (e) {
         for (let i = 0; i < players.length; i += CHUNK) {
             await Promise.all(players.slice(i, i + CHUNK).map(processPlayerTrainingHistory));
         }
+        if (window.stx_device === "mobile") {
+            document.querySelectorAll('.stx-progress-label').forEach(l => l.style.fontSize = '0.6em');
+        }
     }
     //Training percentages on transfers page
     async function trainingPercentagesOnTransfersPage(player){
