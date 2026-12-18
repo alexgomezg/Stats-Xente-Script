@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Stats Xente Script
 // @namespace    http://tampermonkey.net/
-// @version      0.307
+// @version      0.308
 // @description  Stats Xente Script for inject own data on Managerzone site
 // @author       xente
 // @match        https://www.managerzone.com/*
@@ -2251,7 +2251,10 @@ self.onmessage = function (e) {
         <div class="stx-progress-fill" style="width: ${gained ? 100 : percent}%; background-color:${bg_color} !important;"></div>
       </div>
     `;
-
+        let limit_index=13
+        if(window.sport=="hockey"){
+            limit_index=11
+        }
 
         let processPlayerTrainingHistory = async (jug) => {
 
@@ -2288,16 +2291,12 @@ self.onmessage = function (e) {
                 let entry = data.get(skill_name)?.[key];
                 if (!entry) return;
                 el.parentNode.style.width = "7em";
-
                 if (key == "green") {
                     if (isMaxed) entry.tp = 0;
                     if ((entry.last_time == 0)&&(entry.td==0)) entry.tp = 0;
                 }
-
-
                 let inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
                 let finHoy = new Date(); finHoy.setHours(23, 59, 59, 999);
-
                 if ((entry.tp >= 99.99) && (entry.td == 0) && (key == "green")
                     && (entry.last_time >= inicioHoy.getTime())
                     && (entry.last_time <= finHoy.getTime())) { gained = true }
@@ -2306,13 +2305,10 @@ self.onmessage = function (e) {
                 if((entry.last_time < inicioHoy.getTime())&& (entry.td == 0)){
                     entry.tp = 0;
                 }
-
                 if (entry.tp == 0) { display = "none"; }
-
-
-
                 el.outerHTML = buildBarOnPlayersPage(entry.tp, entry.td, bg_color, display,gained);
                 index++;
+                if(index>limit_index){index=1}
             });
         };
         let players = [...document.querySelectorAll('.playerContainer')];
