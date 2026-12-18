@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Stats Xente Script
 // @namespace    http://tampermonkey.net/
-// @version      0.306
+// @version      0.307
 // @description  Stats Xente Script for inject own data on Managerzone site
 // @author       xente
 // @match        https://www.managerzone.com/*
@@ -2245,7 +2245,7 @@ self.onmessage = function (e) {
             hockey:  puckSvg
         };
 
-        const buildBar = (percent, days, bg_color, display = '', gained = false) => `
+        const buildBarOnPlayersPage = (percent, days, bg_color, display = '', gained = false) => `
       <div class="stx-progress-bar" style="background-color: #928b8b !important;${display === 'none' ? ' display: none;' : ''}${gained ? ' animation: stx-blink 1s infinite;' : ''}">
         <span class="stx-progress-label">${gained ? (sportIcons[window.sport] ?? '⚽') : `${fmt.format(Number.parseFloat(percent))}% (${Math.ceil(days)})`}</span>
         <div class="stx-progress-fill" style="width: ${gained ? 100 : percent}%; background-color:${bg_color} !important;"></div>
@@ -2271,7 +2271,10 @@ self.onmessage = function (e) {
             let data = await getTrainingHistory(playerId);
             jug.querySelectorAll('.skill_exact_wrapper.clearfix').forEach(el => {
                 let gained=false
-                let display = "block";
+                let display = "inline-block";
+                if (window.stx_device === "computer") {
+                    display = "block"
+                }
                 let key, bg_color;
                 if ((window.sport == "hockey") && (contSkip == 0)) { contSkip++; el.style.display="none"; return; }
                 let skill_name = skillIndex.get(index);
@@ -2308,7 +2311,7 @@ self.onmessage = function (e) {
 
 
 
-                el.outerHTML = buildBar(entry.tp, entry.td, bg_color, display,gained);
+                el.outerHTML = buildBarOnPlayersPage(entry.tp, entry.td, bg_color, display,gained);
                 index++;
             });
         };
