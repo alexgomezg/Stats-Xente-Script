@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Stats Xente Script
 // @namespace    http://tampermonkey.net/
-// @version      0.309
+// @version      0.310
 // @description  Stats Xente Script for inject own data on Managerzone site
 // @author       xente
 // @match        https://www.managerzone.com/*
@@ -2327,6 +2327,7 @@ self.onmessage = function (e) {
         }
         if (window.stx_device === "mobile") {
             document.querySelectorAll('.stx-progress-label').forEach(l => l.style.fontSize = '0.6em');
+            document.querySelectorAll('.pp-3-1').forEach(el => el.remove());
         }
     }
     //Training percentages on transfers page
