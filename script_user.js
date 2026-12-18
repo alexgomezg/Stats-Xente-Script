@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Stats Xente Script
 // @namespace    http://tampermonkey.net/
-// @version      0.305
+// @version      0.306
 // @description  Stats Xente Script for inject own data on Managerzone site
 // @author       xente
 // @match        https://www.managerzone.com/*
@@ -513,102 +513,7 @@
 
 
 
-    async function trainingPercentagesOnPlayersPage(){
-        skillIndex = await trainingSkillsIndex()
-        if( document.getElementById('players_container')){
-            let container = document.getElementById('players_container');
-            container.style.width = container.getBoundingClientRect().width * 1.15 + 'px';
-        }
 
-        const fmt = new Intl.NumberFormat(window.userLocal, {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
-        let key="green"
-        let bg_color = '#5d7f13';
-
-        const puckSvg = `<svg viewBox="0 0 24 24" style="height:1em;vertical-align:middle" xmlns="http://www.w3.org/2000/svg">
-  <path d="M3 10v5c0 2 4 4 9 4s9-2 9-4v-5z" fill="#222"/>
-  <ellipse cx="12" cy="10" rx="9" ry="4" fill="#444"/>
-</svg>`;
-        const sportIcons = {
-            soccer: '⚽',
-            hockey:  puckSvg
-        };
-
-        const buildBar = (percent, days, bg_color, display = '', gained = false) => `
-      <div class="stx-progress-bar" style="background-color: #928b8b !important;${display === 'none' ? ' display: none;' : ''}${gained ? ' animation: stx-blink 1s infinite;' : ''}">
-        <span class="stx-progress-label">${gained ? (sportIcons[window.sport] ?? '⚽') : `${fmt.format(Number.parseFloat(percent))}% (${Math.ceil(days)})`}</span>
-        <div class="stx-progress-fill" style="width: ${gained ? 100 : percent}%; background-color:${bg_color} !important;"></div>
-      </div>
-    `;
-
-
-        let processPlayerTrainingHistory = async (jug) => {
-
-
-            if (!document.getElementById('stx-blink-style')) {
-                const st = document.createElement('style');
-                st.id = 'stx-blink-style';
-                st.textContent = '@keyframes stx-blink { 50% { opacity: 0.2; } }';
-                document.head.appendChild(st);
-            }
-
-            let green_bg="#217fc4"
-            if(window.sport=="soccer"){green_bg="#5d7f13"}
-            let index = 1;
-            let contSkip = 0;
-            let playerId = jug.querySelector('.player_id_span').textContent.trim();
-            let data = await getTrainingHistory(playerId);
-            jug.querySelectorAll('.skill_exact_wrapper.clearfix').forEach(el => {
-                let gained=false
-                let display = "block";
-                let key, bg_color;
-                if ((window.sport == "hockey") && (contSkip == 0)) { contSkip++; el.style.display="none"; return; }
-                let skill_name = skillIndex.get(index);
-                let prevTd = el.parentNode.previousElementSibling;
-                let isMaxed = !!prevTd?.querySelector('.maxed');
-                if (data.get(skill_name)?.["red"]?.last_time > 0) {
-                    key = "red"; bg_color = "#d04747";
-                } else {
-                    key = "green"; bg_color = green_bg;
-                }
-                let entry = data.get(skill_name)?.[key];
-                if (!entry) return;
-                el.parentNode.style.width = "7em";
-
-                if (key == "green") {
-                    if (isMaxed) entry.tp = 0;
-                    if ((entry.last_time == 0)&&(entry.td==0)) entry.tp = 0;
-                }
-
-
-                let inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
-                let finHoy = new Date(); finHoy.setHours(23, 59, 59, 999);
-
-                if ((entry.tp >= 99.99) && (entry.td == 0) && (key == "green")
-                    && (entry.last_time >= inicioHoy.getTime())
-                    && (entry.last_time <= finHoy.getTime())) { gained = true }
-
-
-                if((entry.last_time < inicioHoy.getTime())&& (entry.td == 0)){
-                    entry.tp = 0;
-                }
-
-                if (entry.tp == 0) { display = "none"; }
-
-
-
-                el.outerHTML = buildBar(entry.tp, entry.td, bg_color, display,gained);
-                index++;
-            });
-        };
-        let players = [...document.querySelectorAll('.playerContainer')];
-        let CHUNK = 5;
-        for (let i = 0; i < players.length; i += CHUNK) {
-            await Promise.all(players.slice(i, i + CHUNK).map(processPlayerTrainingHistory));
-        }
-    }
 
     //BUTTONS EVENT LISTENERS
     const urlParams = new URLSearchParams(window.location.search);
@@ -2250,9 +2155,8 @@ self.onmessage = function (e) {
                     let innerTable = rows1[0].querySelector('table');
                     rows1 = innerTable.querySelectorAll('tr');
                     let venta = parseFloat(rows1[0].querySelectorAll('td')[1].textContent.replace(/\s/g, "").replace(GM_getValue("currency"), ""));
-
                     let tax_rate = 1
-                    if (player_data['price'] === 0) {
+                    if (player_data['purchase_price'] === 0) {
                         let age = player_data['age']
                         if (age <= 20) {
                             tax_rate = 0.20
@@ -2298,6 +2202,15 @@ self.onmessage = function (e) {
                 }
             }
 
+//
+
+            ///INSERT TRAINING PERCENTAGES ON MARKET
+            if(GM_getValue("trainingProgresTransfersPage")){
+                el.querySelectorAll('table.player_skills.player_skills_transfer').forEach(t => {
+                    t.style.width = (t.offsetWidth * 1.10) + 'px';
+                });
+                await trainingPercentagesOnTransfersPage(el)
+            }
 
             ///CHECK DUPLICATES
             el.querySelectorAll('[id*="hp_loader"]').forEach(el => el.remove());
@@ -2308,7 +2221,193 @@ self.onmessage = function (e) {
 
 
     }
+    //Training percentages on players page
+    async function trainingPercentagesOnPlayersPage(){
+        skillIndex = await trainingSkillsIndex()
+        if( document.getElementById('players_container')){
+            let container = document.getElementById('players_container');
+            container.style.width = container.getBoundingClientRect().width * 1.15 + 'px';
+        }
+
+        const fmt = new Intl.NumberFormat(window.userLocal, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        let key="green"
+        let bg_color = '#5d7f13';
+
+        const puckSvg = `<svg viewBox="0 0 24 24" style="height:1em;vertical-align:middle" xmlns="http://www.w3.org/2000/svg">
+  <path d="M3 10v5c0 2 4 4 9 4s9-2 9-4v-5z" fill="#222"/>
+  <ellipse cx="12" cy="10" rx="9" ry="4" fill="#444"/>
+</svg>`;
+        const sportIcons = {
+            soccer: '⚽',
+            hockey:  puckSvg
+        };
+
+        const buildBar = (percent, days, bg_color, display = '', gained = false) => `
+      <div class="stx-progress-bar" style="background-color: #928b8b !important;${display === 'none' ? ' display: none;' : ''}${gained ? ' animation: stx-blink 1s infinite;' : ''}">
+        <span class="stx-progress-label">${gained ? (sportIcons[window.sport] ?? '⚽') : `${fmt.format(Number.parseFloat(percent))}% (${Math.ceil(days)})`}</span>
+        <div class="stx-progress-fill" style="width: ${gained ? 100 : percent}%; background-color:${bg_color} !important;"></div>
+      </div>
+    `;
+
+
+        let processPlayerTrainingHistory = async (jug) => {
+
+
+            if (!document.getElementById('stx-blink-style')) {
+                const st = document.createElement('style');
+                st.id = 'stx-blink-style';
+                st.textContent = '@keyframes stx-blink { 50% { opacity: 0.2; } }';
+                document.head.appendChild(st);
+            }
+
+            let green_bg="#217fc4"
+            if(window.sport=="soccer"){green_bg="#5d7f13"}
+            let index = 1;
+            let contSkip = 0;
+            let playerId = jug.querySelector('.player_id_span').textContent.trim();
+            let data = await getTrainingHistory(playerId);
+            jug.querySelectorAll('.skill_exact_wrapper.clearfix').forEach(el => {
+                let gained=false
+                let display = "block";
+                let key, bg_color;
+                if ((window.sport == "hockey") && (contSkip == 0)) { contSkip++; el.style.display="none"; return; }
+                let skill_name = skillIndex.get(index);
+                let prevTd = el.parentNode.previousElementSibling;
+                let isMaxed = !!prevTd?.querySelector('.maxed');
+                if (data.get(skill_name)?.["red"]?.last_time > 0) {
+                    key = "red"; bg_color = "#d04747";
+                } else {
+                    key = "green"; bg_color = green_bg;
+                }
+                let entry = data.get(skill_name)?.[key];
+                if (!entry) return;
+                el.parentNode.style.width = "7em";
+
+                if (key == "green") {
+                    if (isMaxed) entry.tp = 0;
+                    if ((entry.last_time == 0)&&(entry.td==0)) entry.tp = 0;
+                }
+
+
+                let inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
+                let finHoy = new Date(); finHoy.setHours(23, 59, 59, 999);
+
+                if ((entry.tp >= 99.99) && (entry.td == 0) && (key == "green")
+                    && (entry.last_time >= inicioHoy.getTime())
+                    && (entry.last_time <= finHoy.getTime())) { gained = true }
+
+
+                if((entry.last_time < inicioHoy.getTime())&& (entry.td == 0)){
+                    entry.tp = 0;
+                }
+
+                if (entry.tp == 0) { display = "none"; }
+
+
+
+                el.outerHTML = buildBar(entry.tp, entry.td, bg_color, display,gained);
+                index++;
+            });
+        };
+        let players = [...document.querySelectorAll('.playerContainer')];
+        let CHUNK = 5;
+        for (let i = 0; i < players.length; i += CHUNK) {
+            await Promise.all(players.slice(i, i + CHUNK).map(processPlayerTrainingHistory));
+        }
+    }
+    //Training percentages on transfers page
+    async function trainingPercentagesOnTransfersPage(player){
+        const fmt = new Intl.NumberFormat(window.userLocal, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        let key="green"
+        let bg_color = '#5d7f13';
+
+        const puckSvg = `<svg viewBox="0 0 24 24" style="height:1em;vertical-align:middle" xmlns="http://www.w3.org/2000/svg">
+  <path d="M3 10v5c0 2 4 4 9 4s9-2 9-4v-5z" fill="#222"/>
+  <ellipse cx="12" cy="10" rx="9" ry="4" fill="#444"/>
+</svg>`;
+        const sportIcons = {
+            soccer: '⚽',
+            hockey:  puckSvg
+        };
+
+        const buildBar = (percent, days, bg_color, display = '', gained = false) => `
+      <div class="stx-progress-bar" style="background-color: #928b8b !important;${display === 'none' ? ' display: none;' : ''}${gained ? ' animation: stx-blink 1s infinite;' : ''}">
+        <span class="stx-progress-label">${gained ? (sportIcons[window.sport] ?? '⚽') : `${fmt.format(Number.parseFloat(percent))}% (${Math.ceil(days)})`}</span>
+        <div class="stx-progress-fill" style="width: ${gained ? 100 : percent}%; background-color:${bg_color} !important;"></div>
+      </div>
+    `;
+
+
+        let processPlayerTrainingHistoryOnTranfers = async (jug) => {
+            if (!document.getElementById('stx-blink-style')) {
+                const st = document.createElement('style');
+                st.id = 'stx-blink-style';
+                st.textContent = '@keyframes stx-blink { 50% { opacity: 0.2; } }';
+                document.head.appendChild(st);
+            }
+
+            let green_bg="#217fc4"
+            if(window.sport=="soccer"){green_bg="#5d7f13"}
+            let index = 1;
+            let contSkip = 0;
+            let playerId = jug.querySelector('.player_id_span').textContent.trim();
+            let data = await getTrainingHistory(playerId);
+            jug.querySelectorAll('.skillval').forEach(el => {
+                if (el.nextElementSibling?.tagName === 'TD') return;
+                let gained=false
+                let display = "block";
+                let key, bg_color;
+                if ((window.sport == "hockey") && (contSkip == 0)) { contSkip++; el.style.display="none"; return; }
+                let skill_name = skillIndex.get(index);
+                let isMaxed = !!el?.querySelector('.maxed');
+                if (data.get(skill_name)?.["red"]?.last_time > 0) {
+                    key = "red"; bg_color = "#d04747";
+                } else {
+                    key = "green"; bg_color = green_bg;
+                }
+                let entry = data.get(skill_name)?.[key];
+                if (!entry) return;
+                //el.parentNode.style.width = "7em";
+
+                if (key == "green") {
+                    if (isMaxed) entry.tp = 0;
+                    if ((entry.last_time == 0)&&(entry.td==0)) entry.tp = 0;
+                }
+
+
+                let inicioHoy = new Date(); inicioHoy.setHours(0, 0, 0, 0);
+                let finHoy = new Date(); finHoy.setHours(23, 59, 59, 999);
+
+                if ((entry.tp >= 99.99) && (entry.td == 0) && (key == "green")
+                    && (entry.last_time >= inicioHoy.getTime())
+                    && (entry.last_time <= finHoy.getTime())) { gained = true }
+
+
+                if((entry.last_time < inicioHoy.getTime())&& (entry.td == 0)){
+                    entry.tp = 0;
+                }
+
+                if (entry.tp == 0) { display = "none"; }
+
+                let clon = el.cloneNode(false); // false: copia el td y sus atributos, sin contenido
+                clon.style.width="7em"
+                clon.style.paddingLeft="0.5em"
+                clon.className="skillval_stx"
+                clon.innerHTML = buildBar(entry.tp, entry.td, bg_color, display,gained);
+                el.after(clon);
+                index++;
+            });
+        };
+        await processPlayerTrainingHistoryOnTranfers(player);
+    }
     async function addTeamInfoMarket() {
+
         if (document.querySelector(".player_loading_div") !== null) {
             return;
         }
@@ -2321,6 +2420,7 @@ self.onmessage = function (e) {
 
         console.log("START")
         getDeviceFormat()
+        skillIndex = await trainingSkillsIndex()
         ///CHECK DUPLICATES
         isRunning = false;
         if (isRunning) return;
@@ -5275,9 +5375,7 @@ self.onmessage = function (e) {
 
 
     }
-
-    //Las matches forfeits
-
+    //Last matches forfeits
     function lastMatchesForfeit(){
         let elems = document.getElementsByClassName("bold score-cell-wrapper textCenter flex-grow-0");
         Array.from(elems).forEach(function (elem) {
@@ -5302,7 +5400,6 @@ self.onmessage = function (e) {
         });
 
     }
-
     //Last matches page
     function lastMatchesELO() {
         let urlParamsAux = new URLSearchParams(window.location.search);
@@ -14687,7 +14784,8 @@ self.onmessage = function (e) {
             transfersTaxFlag: true, showSkillsResume: false, tacticsSkillsResume: true, teamsFinancialMarket: true,
             onlySinglePages: false, eloChangeCalendar: true, trainingPercentages: true, partialSkills: true, onlySinglePagesSkills: true,
             positionsColors: true, positionsColorsBG: false, collapseLeagueButtons: false, transfersPlayerCompare: true, floatingDropdown: true,
-            telegramNotifications: true,gameNotifications:true,playerSaleLeague:true,monitorTeams:true,forfeitMatches:false,trainingProgresPlayersPage:false
+            telegramNotifications: true,gameNotifications:true,playerSaleLeague:true,monitorTeams:true,forfeitMatches:false,trainingProgresPlayersPage:false,
+            trainingProgresTransfersPage:false
         };
         Object.entries(defaults).forEach(([k, v]) => {
             if (GM_getValue(k) === undefined) GM_setValue(k, v);
@@ -14775,6 +14873,7 @@ self.onmessage = function (e) {
             { key: 'forfeitMatches', id: 'forfeitMatches', label: 'Forfeit Matches' },
 
             { key: 'trainingProgresPlayersPage', id: 'trainingProgresPlayersPage', label: 'Training Progress [Players]' },
+            { key: 'trainingProgresTransfersPage', id: 'trainingProgresTransfersPage', label: 'Training Progress [Transfers]' },
 
 
 
