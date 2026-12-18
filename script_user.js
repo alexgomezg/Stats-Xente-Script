@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Stats Xente Script
 // @namespace    http://tampermonkey.net/
-// @version      0.311
+// @version      0.312
 // @description  Stats Xente Script for inject own data on Managerzone site
 // @author       xente
 // @match        https://www.managerzone.com/*
@@ -2258,6 +2258,10 @@ self.onmessage = function (e) {
 
         let processPlayerTrainingHistory = async (jug) => {
 
+            if (window.stx_device === "mobile") {
+                jug.querySelectorAll('.pp-3-1').forEach(el => el.remove());
+            }
+
             if (!document.getElementById('stx-blink-style')) {
                 const st = document.createElement('style');
                 st.id = 'stx-blink-style';
@@ -2323,10 +2327,7 @@ self.onmessage = function (e) {
         for (let i = 0; i < players.length; i += CHUNK) {
             await Promise.all(players.slice(i, i + CHUNK).map(processPlayerTrainingHistory));
         }
-        if (window.stx_device === "mobile") {
-            //document.querySelectorAll('.stx-progress-label').forEach(l => l.style.fontSize = '0.70em');
-            document.querySelectorAll('.pp-3-1').forEach(el => el.remove());
-        }
+
     }
     //Training percentages on transfers page
     async function trainingPercentagesOnTransfersPage(player){
