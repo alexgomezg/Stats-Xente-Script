@@ -2291,9 +2291,7 @@ self.onmessage = function (e) {
                 if (!entry) return;
 
                 el.parentNode.style.width = "7em";
-                if (window.stx_device === "mobile") {
-                    el.parentNode.style.width = "6em";
-                }
+
 
 
                 if (key == "green") {
@@ -2326,7 +2324,7 @@ self.onmessage = function (e) {
             await Promise.all(players.slice(i, i + CHUNK).map(processPlayerTrainingHistory));
         }
         if (window.stx_device === "mobile") {
-            document.querySelectorAll('.stx-progress-label').forEach(l => l.style.fontSize = '0.75em');
+            //document.querySelectorAll('.stx-progress-label').forEach(l => l.style.fontSize = '0.70em');
             document.querySelectorAll('.pp-3-1').forEach(el => el.remove());
         }
     }
