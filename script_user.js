@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Stats Xente Script
 // @namespace    http://tampermonkey.net/
-// @version      0.312
+// @version      0.314
 // @description  Stats Xente Script for inject own data on Managerzone site
 // @author       xente
 // @match        https://www.managerzone.com/*
@@ -2295,6 +2295,9 @@ self.onmessage = function (e) {
                 if (!entry) return;
 
                 el.parentNode.style.width = "7em";
+                let clon = el.cloneNode(true);
+                el.before(clon);
+                el.style.display = 'none';
 
 
 
@@ -2317,7 +2320,7 @@ self.onmessage = function (e) {
                 }
 
                 if (entry.tp == 0) { display = "none"; }
-                el.outerHTML = buildBarOnPlayersPage(entry.tp, entry.td, bg_color, display,gained);
+                clon.outerHTML = buildBarOnPlayersPage(entry.tp, entry.td, bg_color, display,gained);
                 index++;
                 if(index>limit_index){index=1}
             });
